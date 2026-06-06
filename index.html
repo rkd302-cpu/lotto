@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>로또 6/45 번호 생성기</title>
+<style>
+  :root {
+    --bg: #0d0d1a;
+    --panel: #16162a;
+    --card: #1e1e35;
+    --border: #2a2a4a;
+    --accent: #e94560;
+    --accent2: #533483;
+    --success: #4ecca3;
+    --text: #eaeaea;
+    --sub: #7c8ba0;
+    --btn: #533483;
+    --btn-h: #6b42a8;
+    --b1: #f7c948;
+    --b11: #4ecdc4;
+    --b21: #ff6b6b;
+    --b31: #a8e6cf;
+    --b41: #c084fc;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: '맑은 고딕', sans-serif; min-height: 100vh; }
+  .wrap { max-width: 900px; margin: 0 auto; padding: 24px 18px; }
+
+  /* 헤더 */
+  .header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
+  .header h1 { font-size: 22px; color: var(--accent); }
+  #status { font-size: 12px; color: var(--sub); }
+  #status.ok { color: var(--success); }
+
+  /* 데이터 패널 */
+  .data-panel { background: var(--card); border-radius: 10px; padding: 14px 18px; margin-bottom: 16px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .data-panel button { background: var(--btn); color: #fff; border: none; border-radius: 7px; padding: 8px 18px; font-size: 13px; font-family: inherit; cursor: pointer; transition: background .15s; }
+  .data-panel button:hover { background: var(--btn-h); }
+  .progress-wrap { flex: 1; min-width: 160px; }
+  progress { width: 100%; height: 6px; border-radius: 3px; appearance: none; }
+  progress::-webkit-progress-bar { background: var(--border); border-radius: 3px; }
+  progress::-webkit-progress-value { background: var(--accent); border-radius: 3px; }
+  #prog-label { font-size: 11px; color: var(--sub); margin-top: 4px; text-align: right; }
+
+  /* 탭 */
+  .tabs { display: flex; gap: 4px; margin-bottom: 0; }
+  .tab-btn { background: var(--card); color: var(--sub); border: none; border-radius: 8px 8px 0 0; padding: 10px 20px; font-size: 13px; font-family: inherit; cursor: pointer; transition: background .15s, color .15s; }
+  .tab-btn.active { background: var(--panel); color: var(--text); }
+  .tab-content { background: var(--panel); border-radius: 0 8px 8px 8px; padding: 20px; margin-bottom: 14px; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* 폼 공통 */
+  .section { margin-bottom: 14px; }
+  .section label { font-size: 12px; color: var(--sub); display: block; margin-bottom: 6px; }
+  .radio-group { display: flex; flex-wrap: wrap; gap: 8px; }
+  .radio-group label { display: flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text); cursor: pointer; }
+  .radio-group input[type=radio] { accent-color: var(--accent2); }
+  .spin-row { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sub); }
+  .spin-row input[type=number] { width: 60px; background: var(--card); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 5px 8px; font-size: 13px; font-family: inherit; text-align: center; }
+  .gen-btn { background: var(--btn); color: #fff; border: none; border-radius: 8px; padding: 11px 28px; font-size: 15px; font-family: inherit; font-weight: bold; cursor: pointer; margin-top: 8px; transition: background .15s; }
+  .gen-btn:hover { background: var(--btn-h); }
+
+  /* 통계 */
+  #stats-out { background: var(--card); border-radius: 8px; padding: 14px; font-family: 'Consolas', monospace; font-size: 12px; white-space: pre; overflow-x: auto; max-height: 300px; overflow-y: auto; line-height: 1.7; color: var(--text); margin-top: 12px; }
+
+  /* 결과 */
+  .results-box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; min-height: 120px; }
+  .results-label { font-size: 13px; color: var(--accent); font-weight: bold; margin-bottom: 10px; }
+  .results-empty { color: var(--sub); font-size: 13px; padding: 20px 0; text-align: center; }
+  .game-row { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+  .game-no { font-size: 12px; color: var(--sub); width: 42px; text-align: right; flex-shrink: 0; }
+  .balls { display: flex; gap: 5px; }
+  .ball { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; color: #111; flex-shrink: 0; }
+  .nums-text { font-family: 'Consolas', monospace; font-size: 14px; color: var(--text); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 헤더 -->
+  <div class="header">
+    <h1>🎱 로또 6/45 번호 생성기</h1>
+    <span id="status">데이터 없음</span>
+  </div>
+
+  <!-- 데이터 패널 -->
+  <div class="data-panel">
+    <button onclick="fetchData()">📥 데이터 업데이트</button>
+    <div class="progress-wrap">
+      <progress id="prog-bar" value="0" max="100"></progress>
+      <div id="prog-label"></div>
+    </div>
+  </div>
+
+  <!-- 탭 -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('freq',this)">📊 확률 기반</button>
+    <button class="tab-btn" onclick="switchTab('pattern',this)">🔍 패턴 분석</button>
+    <button class="tab-btn" onclick="switchTab('random',this)">🎲 랜덤</button>
+    <button class="tab-btn" onclick="switchTab('stats',this)">📈 통계</button>
+  </div>
+
+  <div class="tab-content">
+
+    <!-- 확률 기반 -->
+    <div id="tab-freq" class="tab-pane active">
+      <div class="section">
+        <label>생성 모드</label>
+        <div class="radio-group">
+          <label><input type="radio" name="freq-mode" value="weighted" checked> 가중치 (전체 빈도 반영)</label>
+          <label><input type="radio" name="freq-mode" value="hot"> 핫넘버 (자주 나온 번호)</label>
+          <label><input type="radio" name="freq-mode" value="cold"> 콜드넘버 (오래 안 나온 번호)</label>
+        </div>
+      </div>
+      <div class="section">
+        <label>분석 범위</label>
+        <div class="radio-group">
+          <label><input type="radio" name="freq-range" value="0" checked> 전체</label>
+          <label><input type="radio" name="freq-range" value="52"> 최근 1년(52회)</label>
+          <label><input type="radio" name="freq-range" value="104"> 최근 2년(104회)</label>
+          <label><input type="radio" name="freq-range" value="100"> 최근 100회</label>
+        </div>
+      </div>
+      <div class="section spin-row">
+        <span>생성 게임 수</span>
+        <input type="number" id="freq-cnt" value="5" min="1" max="20">
+      </div>
+      <button class="gen-btn" onclick="genFreq()">🎯 번호 생성</button>
+    </div>
+
+    <!-- 패턴 분석 -->
+    <div id="tab-pattern" class="tab-pane">
+      <div class="section">
+        <label>홀짝 비율</label>
+        <div class="radio-group">
+          <label><input type="radio" name="odd" value="auto" checked> 자동 (통계 기반)</label>
+          <label><input type="radio" name="odd" value="0"> 홀0/짝6</label>
+          <label><input type="radio" name="odd" value="1"> 홀1/짝5</label>
+          <label><input type="radio" name="odd" value="2"> 홀2/짝4</label>
+          <label><input type="radio" name="odd" value="3"> 홀3/짝3</label>
+          <label><input type="radio" name="odd" value="4"> 홀4/짝2</label>
+          <label><input type="radio" name="odd" value="5"> 홀5/짝1</label>
+          <label><input type="radio" name="odd" value="6"> 홀6/짝0</label>
+        </div>
+      </div>
+      <div class="section spin-row">
+        <span>생성 게임 수</span>
+        <input type="number" id="pat-cnt" value="5" min="1" max="20">
+      </div>
+      <button class="gen-btn" onclick="genPattern()">🔍 패턴 기반 생성</button>
+    </div>
+
+    <!-- 랜덤 -->
+    <div id="tab-random" class="tab-pane">
+      <p style="color:var(--sub);font-size:13px;margin-bottom:16px;">과거 당첨 데이터와 무관하게 완전 랜덤으로 번호를 생성합니다.</p>
+      <div class="section spin-row">
+        <span>생성 게임 수</span>
+        <input type="number" id="rnd-cnt" value="5" min="1" max="20">
+      </div>
+      <button class="gen-btn" onclick="genRandom()">🎲 랜덤 생성</button>
+    </div>
+
+    <!-- 통계 -->
+    <div id="tab-stats" class="tab-pane">
+      <button class="gen-btn" onclick="showStats()">📊 통계 분석 실행</button>
+      <div id="stats-out" style="display:none;"></div>
+    </div>
+
+  </div>
+
+  <!-- 결과 -->
+  <div class="results-box">
+    <div id="results-label" class="results-label" style="display:none;"></div>
+    <div id="results-body"><div class="results-empty">번호를 생성하면 여기에 표시됩니다.</div></div>
+  </div>
+
+</div>
+
+<script>
+// ── 상태 ──────────────────────────────────────────────────
+let draws = [];
+
+// ── 유틸 ──────────────────────────────────────────────────
+function ballColor(n) {
+  if (n <= 10) return 'var(--b1)';
+  if (n <= 20) return 'var(--b11)';
+  if (n <= 30) return 'var(--b21)';
+  if (n <= 40) return 'var(--b31)';
+  return 'var(--b41)';
+}
+
+function setProgress(val, msg) {
+  document.getElementById('prog-bar').value = val;
+  document.getElementById('prog-label').textContent = msg;
+}
+
+function setStatus(msg, ok = false) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = ok ? 'ok' : '';
+}
+
+function switchTab(id, btn) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+}
+
+function needData() {
+  if (!draws.length) { alert('먼저 [📥 데이터 업데이트] 버튼을 눌러주세요.'); return false; }
+  return true;
+}
+
+// ── 데이터 ──────────────────────────────────────────────────
+async function fetchData() {
+  setProgress(10, '최신 회차 확인 중...');
+  try {
+    const res = await fetch('https://smok95.github.io/lotto/results/all.json');
+    setProgress(60, '데이터 파싱 중...');
+    const raw = await res.json();
+    draws = raw.map(d => ({
+      drwNo: d.draw_no,
+      date: d.date.slice(0, 10),
+      numbers: [...d.numbers].sort((a, b) => a - b),
+      bonus: d.bonus_no,
+    }));
+    setProgress(100, '');
+    setStatus(`✅ ${draws.length}회차 로드 완료`, true);
+    setTimeout(() => setProgress(0, ''), 800);
+  } catch(e) {
+    setProgress(0, '');
+    alert('다운로드 실패: ' + e.message);
+  }
+}
+
+// ── 분석 ──────────────────────────────────────────────────
+function frequency(recentN = 0) {
+  const src = recentN ? draws.slice(-recentN) : draws;
+  const cnt = {};
+  for (let n = 1; n <= 45; n++) cnt[n] = 0;
+  src.forEach(d => d.numbers.forEach(n => cnt[n]++));
+  return cnt;
+}
+
+function weightedSample(pool, weights, k) {
+  pool = [...pool]; weights = [...weights];
+  const result = [];
+  for (let i = 0; i < k && pool.length; i++) {
+    const total = weights.reduce((a, b) => a + b, 0);
+    let r = Math.random() * total, idx = 0;
+    while (r > weights[idx] && idx < weights.length - 1) { r -= weights[idx]; idx++; }
+    result.push(pool[idx]);
+    pool.splice(idx, 1); weights.splice(idx, 1);
+  }
+  return result;
+}
+
+function genByFrequency(mode, recentN) {
+  const freq = frequency(recentN);
+  const all = Array.from({length: 45}, (_, i) => i + 1);
+
+  if (mode === 'hot') {
+    const pool = [...all].sort((a, b) => freq[b] - freq[a]).slice(0, 20);
+    return shuffle(pool).slice(0, 6).sort((a, b) => a - b);
+  }
+  if (mode === 'cold') {
+    const pool = [...all].sort((a, b) => freq[a] - freq[b]).slice(0, 20);
+    return shuffle(pool).slice(0, 6).sort((a, b) => a - b);
+  }
+  // weighted
+  const weights = all.map(n => Math.max(freq[n], 0.5));
+  return weightedSample(all, weights, 6).sort((a, b) => a - b);
+}
+
+function patternStats() {
+  const oddEven = {};
+  draws.forEach(d => {
+    const odd = d.numbers.filter(n => n % 2 === 1).length;
+    oddEven[odd] = (oddEven[odd] || 0) + 1;
+  });
+  return { oddEven };
+}
+
+function genByPattern(targetOdd) {
+  if (targetOdd === 'auto') {
+    const stats = patternStats();
+    targetOdd = parseInt(Object.entries(stats.oddEven).sort((a,b)=>b[1]-a[1])[0][0]);
+  } else {
+    targetOdd = parseInt(targetOdd);
+  }
+  const targetEven = 6 - targetOdd;
+  const freq = frequency(0);
+  const odds = Array.from({length: 22}, (_, i) => i * 2 + 1).filter(n => n <= 45);
+  const evens = Array.from({length: 22}, (_, i) => (i + 1) * 2).filter(n => n <= 45);
+  const picked = [
+    ...weightedSample(odds, odds.map(n => Math.max(freq[n], 0.5)), targetOdd),
+    ...weightedSample(evens, evens.map(n => Math.max(freq[n], 0.5)), targetEven),
+  ];
+  return picked.sort((a, b) => a - b);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// ── 생성 ──────────────────────────────────────────────────
+function genFreq() {
+  if (!needData()) return;
+  const mode = document.querySelector('input[name="freq-mode"]:checked').value;
+  const rangeVal = parseInt(document.querySelector('input[name="freq-range"]:checked').value);
+  const count = parseInt(document.getElementById('freq-cnt').value);
+  const modeKor = {weighted:'가중치', hot:'핫넘버', cold:'콜드넘버'};
+  const rangeKor = {0:'전체', 52:'최근1년', 104:'최근2년', 100:'최근100회'};
+  const games = Array.from({length: count}, () => genByFrequency(mode, rangeVal));
+  showResults(games, `📊 확률 기반 [${modeKor[mode]} / ${rangeKor[rangeVal]}]`);
+}
+
+function genPattern() {
+  if (!needData()) return;
+  const odd = document.querySelector('input[name="odd"]:checked').value;
+  const count = parseInt(document.getElementById('pat-cnt').value);
+  const oddLbl = odd === 'auto' ? '자동' : `홀${odd}/짝${6 - parseInt(odd)}`;
+  const games = Array.from({length: count}, () => genByPattern(odd));
+  showResults(games, `🔍 패턴 기반 [${oddLbl}]`);
+}
+
+function genRandom() {
+  const count = parseInt(document.getElementById('rnd-cnt').value);
+  const games = Array.from({length: count}, () => {
+    const pool = Array.from({length: 45}, (_, i) => i + 1);
+    return shuffle(pool).slice(0, 6).sort((a, b) => a - b);
+  });
+  showResults(games, '🎲 랜덤 생성');
+}
+
+// ── 결과 렌더링 ──────────────────────────────────────────────────
+function showResults(games, label) {
+  document.getElementById('results-label').style.display = 'block';
+  document.getElementById('results-label').textContent = label;
+  const body = document.getElementById('results-body');
+  body.innerHTML = games.map((nums, i) => `
+    <div class="game-row">
+      <span class="game-no">${i + 1}게임</span>
+      <div class="balls">
+        ${nums.map(n => `<div class="ball" style="background:${ballColor(n)}">${n}</div>`).join('')}
+      </div>
+      <span class="nums-text">${nums.map(n => String(n).padStart(2,'0')).join('  ')}</span>
+    </div>
+  `).join('');
+}
+
+// ── 통계 ──────────────────────────────────────────────────
+function showStats() {
+  if (!needData()) return;
+  const el = document.getElementById('stats-out');
+  el.style.display = 'block';
+
+  const freq = frequency(0);
+  const stats = patternStats();
+  const total = draws.length;
+
+  const top15 = Object.entries(freq).sort((a,b)=>b[1]-a[1]).slice(0,15);
+  const bot15 = Object.entries(freq).sort((a,b)=>a[1]-b[1]).slice(0,15);
+  const sums = draws.map(d => d.numbers.reduce((a,b)=>a+b,0));
+  const avgSum = sums.reduce((a,b)=>a+b,0) / sums.length;
+  const stdSum = Math.sqrt(sums.reduce((a,s)=>a+(s-avgSum)**2,0)/sums.length);
+
+  let lines = [];
+  lines.push(`══════════════════════════════════════`);
+  lines.push(` 전체 통계  (총 ${total}회차 분석)`);
+  lines.push(`══════════════════════════════════════\n`);
+
+  lines.push(`▶ 최다 출현 번호 TOP 15`);
+  lines.push(`  ` + top15.map(([n,c])=>`${String(n).padStart(2,'0')}번(${c}회)`).join('  '));
+  lines.push('');
+
+  lines.push(`▶ 최소 출현 번호 BOTTOM 15`);
+  lines.push(`  ` + bot15.map(([n,c])=>`${String(n).padStart(2,'0')}번(${c}회)`).join('  '));
+  lines.push('');
+
+  lines.push(`▶ 홀짝 비율 분포`);
+  for (let odd = 0; odd <= 6; odd++) {
+    const cnt = stats.oddEven[odd] || 0;
+    const pct = (cnt / total * 100).toFixed(1);
+    const bar = '█'.repeat(Math.floor(pct / 2));
+    lines.push(`  홀${odd}/짝${6-odd} : ${String(cnt).padStart(4)}회 (${String(pct).padStart(5)}%)  ${bar}`);
+  }
+  lines.push('');
+
+  lines.push(`▶ 당첨번호 합계`);
+  lines.push(`  평균 ${avgSum.toFixed(1)}  |  표준편차 ${stdSum.toFixed(1)}`);
+  lines.push(`  통상 범위: ${(avgSum-stdSum).toFixed(0)} ~ ${(avgSum+stdSum).toFixed(0)}`);
+  lines.push('');
+
+  lines.push(`▶ 번호별 출현 빈도 (1~45)`);
+  for (let r = 0; r < 5; r++) {
+    const row = [];
+    for (let c = 0; c < 9; c++) {
+      const n = r * 9 + c + 1;
+      if (n <= 45) row.push(`${String(n).padStart(2,'0')}(${String(freq[n]).padStart(3)})`);
+    }
+    lines.push(`  ` + row.join('  '));
+  }
+
+  el.textContent = lines.join('\n');
+}
+</script>
+</body>
+</html>
